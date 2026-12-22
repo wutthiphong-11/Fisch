@@ -1,0 +1,1302 @@
+--[[
+    STAR HUB - Fisch Standalone Module
+    Logo: https://raw.githubusercontent.com/wutthiphong-11/Ui/main/starhubbb.jpeg
+]]
+
+local TweenService     = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui          = game:GetService("CoreGui")
+local Players          = game:GetService("Players")
+local HttpService      = game:GetService("HttpService")
+local RunService       = game:GetService("RunService")
+local Workspace        = game:GetService("Workspace")
+local Lighting         = game:GetService("Lighting")
+local RS               = game:GetService("ReplicatedStorage")
+local VIM              = game:GetService("VirtualInputManager")
+
+local LP               = Players.LocalPlayer
+local PlayerGui        = LP:WaitForChild("PlayerGui")
+local EventsFolder     = RS:WaitForChild("events")
+local SellEverythingFunc = EventsFolder:WaitForChild("selleverything")
+local SellSingleFunc   = EventsFolder:FindFirstChild("Sell")
+
+local fishLib = nil
+pcall(function()
+    fishLib = require(RS.shared.modules.library.fish)
+end)
+
+-- ==========================================
+-- STAR HUB UI LIBRARY (GITHUB IMAGE INTEGRATED)
+-- ==========================================
+local StarUi = {}
+StarUi.__index = StarUi
+
+local DefaultLogoUrl = "https://raw.githubusercontent.com/wutthiphong-11/Ui/main/starhubbb.jpeg"
+
+local function HttpFetch(url)
+    url = url:gsub("https://github%.com/([^/]+)/([^/]+)/blob/", "https://raw.githubusercontent.com/%1/%2/")
+
+    local req = request or http_request or (syn and syn.request) or (http and http.request)
+    if req then
+        local ok, res = pcall(function()
+            return req({ Url = url, Method = "GET" })
+        end)
+        if ok and res and res.Body and #res.Body > 0 then
+            return res.Body
+        end
+    end
+
+    local ok, body = pcall(function()
+        return game:HttpGet(url)
+    end)
+    if ok and body and #body > 0 then
+        return body
+    end
+
+    return nil
+end
+
+local function ResolveLogo(input)
+    input = tostring(input or DefaultLogoUrl):gsub("^%s*(.-)%s*$", "%1")
+    if input == "" or input == "rbxassetid://YOUR_IMAGE_ID" then
+        input = DefaultLogoUrl
+    end
+
+    if input:match("^%d+$") then
+        return "rbxassetid://" .. input
+    end
+
+    if input:match("^rbxassetid://") or input:match("^rbxasset://") then
+        return input
+    end
+
+    if input:match("^https?://") then
+        local getasset = getcustomasset or getsynasset
+        local fileName = "starhubbb_logo.jpeg"
+
+        if writefile and getasset then
+            local imgData = HttpFetch(input)
+            if imgData then
+                pcall(writefile, fileName, imgData)
+            end
+            if isfile and isfile(fileName) then
+                local okAsset, asset = pcall(getasset, fileName)
+                if okAsset and asset then
+                    return asset
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+local Theme = {
+    MainBg     = Color3.fromRGB(30, 30, 30),
+    TabBarBg   = Color3.fromRGB(22, 22, 22),
+    ContentBg  = Color3.fromRGB(24, 24, 24),
+    PageBg     = Color3.fromRGB(32, 32, 32),
+    ElementBg  = Color3.fromRGB(36, 36, 36),
+    ValueBoxBg = Color3.fromRGB(26, 26, 26),
+    LogoBg     = Color3.fromRGB(21, 22, 27),
+    Accent     = Color3.fromRGB(56, 178, 156),
+    CyanGlow   = Color3.fromRGB(65, 205, 235),
+    RedAccent  = Color3.fromRGB(215, 75, 75),
+    TextWhite  = Color3.fromRGB(240, 240, 240),
+    TextGray   = Color3.fromRGB(130, 130, 130),
+    SwitchBg   = Color3.fromRGB(245, 245, 245),
+}
+
+local function Create(className, props, children)
+    local inst = Instance.new(className)
+    for k, v in pairs(props or {}) do
+        inst[k] = v
+    end
+    for _, child in pairs(children or {}) do
+        child.Parent = inst
+    end
+    return inst
+end
+
+local function CreateLogoIcon(parent, size, pos, logoAsset, cornerRadius, isLarge)
+    local holder = Create("Frame", {
+        Parent = parent,
+        BackgroundColor3 = Theme.LogoBg,
+        Size = size or UDim2.new(0, 24, 0, 24),
+        Position = pos or UDim2.new(0, 12, 0.5, -12),
+        ClipsDescendants = true,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, cornerRadius or 6) }),
+    })
+
+    if logoAsset then
+        Create("ImageLabel", {
+            Parent = holder,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Image = logoAsset,
+            ScaleType = Enum.ScaleType.Fit,
+        })
+    else
+        Create("TextLabel", {
+            Parent = holder,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Font = Enum.Font.GothamBlack,
+            Text = "S★",
+            TextColor3 = Theme.CyanGlow,
+            TextSize = isLarge and 22 or 13,
+        })
+    end
+
+    return holder
+end
+
+local function CreateUserIcon(parent)
+    local circle = Create("Frame", {
+        Parent = parent,
+        BackgroundColor3 = Theme.TextWhite,
+        Size = UDim2.new(0, 18, 0, 18),
+        Position = UDim2.new(0, 14, 0.5, -9),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    Create("Frame", {
+        Parent = circle,
+        BackgroundColor3 = Theme.ElementBg,
+        Size = UDim2.new(0, 6, 0, 6),
+        Position = UDim2.new(0.5, -3, 0, 3),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    Create("Frame", {
+        Parent = circle,
+        BackgroundColor3 = Theme.ElementBg,
+        Size = UDim2.new(0, 10, 0, 6),
+        Position = UDim2.new(0.5, -5, 0, 10),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+    })
+    return circle
+end
+
+function StarUi:create(titleText, creditText, customLogoId)
+    titleText = tostring(titleText or "STAR HUB")
+    creditText = tostring(creditText or "Powered by\nStarHub")
+    local ActiveLogo = ResolveLogo(customLogoId)
+
+    local firstWord, restWords = titleText:match("^(%S+)%s*(.*)$")
+    firstWord = (firstWord or titleText):upper()
+    restWords = (restWords or ""):upper()
+
+    local guiParent = (gethui and gethui()) or CoreGui
+    pcall(function()
+        if guiParent:FindFirstChild("StarHubUI") then
+            guiParent.StarHubUI:Destroy()
+        end
+    end)
+
+    local ScreenGui = Create("ScreenGui", {
+        Name = "StarHubUI",
+        ResetOnSpawn = false,
+        ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+    })
+
+    local ok = pcall(function() ScreenGui.Parent = guiParent end)
+    if not ok then
+        ScreenGui.Parent = LP:WaitForChild("PlayerGui")
+    end
+
+    local MainFrame = Create("Frame", {
+        Name = "MainFrame",
+        Parent = ScreenGui,
+        BackgroundColor3 = Theme.MainBg,
+        Position = UDim2.new(0.5, -260, 0.5, -150),
+        Size = UDim2.new(0, 520, 0, 300),
+        BorderSizePixel = 0,
+        Visible = true,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+        Create("UIStroke", { Color = Color3.fromRGB(45, 45, 45), Thickness = 1 }),
+    })
+
+    local OpenToggleBtn = Create("TextButton", {
+        Name = "StarHubOpenButton",
+        Parent = ScreenGui,
+        BackgroundColor3 = Theme.LogoBg,
+        Position = UDim2.new(0, 20, 0.25, 0),
+        Size = UDim2.new(0, 54, 0, 54),
+        AutoButtonColor = false,
+        Text = "",
+        ClipsDescendants = true,
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 12) }),
+        Create("UIStroke", { Color = Theme.CyanGlow, Thickness = 1.8 }),
+    })
+
+    CreateLogoIcon(OpenToggleBtn, UDim2.new(1, 0, 1, 0), UDim2.new(0, 0, 0, 0), ActiveLogo, 12, true)
+
+    do
+        local btnDragging, btnMoved = false, false
+        local btnDragStart, btnStartPos
+
+        OpenToggleBtn.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                btnDragging = true
+                btnMoved = false
+                btnDragStart = input.Position
+                btnStartPos = OpenToggleBtn.Position
+            end
+        end)
+
+        UserInputService.InputChanged:Connect(function(input)
+            if btnDragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                local delta = input.Position - btnDragStart
+                if delta.Magnitude > 6 then btnMoved = true end
+                if btnMoved then
+                    OpenToggleBtn.Position = UDim2.new(
+                        btnStartPos.X.Scale, btnStartPos.X.Offset + delta.X,
+                        btnStartPos.Y.Scale, btnStartPos.Y.Offset + delta.Y
+                    )
+                end
+            end
+        end)
+
+        UserInputService.InputEnded:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                if btnDragging then
+                    btnDragging = false
+                    if not btnMoved then
+                        MainFrame.Visible = not MainFrame.Visible
+                        TweenService:Create(OpenToggleBtn, TweenInfo.new(0.1), { Size = UDim2.new(0, 48, 0, 48) }):Play()
+                        task.delay(0.1, function()
+                            TweenService:Create(OpenToggleBtn, TweenInfo.new(0.15), { Size = UDim2.new(0, 54, 0, 54) }):Play()
+                        end)
+                    end
+                end
+            end
+        end)
+    end
+
+    local TopBar = Create("Frame", {
+        Name = "TopBar",
+        Parent = MainFrame,
+        BackgroundTransparency = 1,
+        Size = UDim2.new(1, 0, 0, 38),
+    })
+
+    CreateLogoIcon(TopBar, UDim2.new(0, 26, 0, 26), UDim2.new(0, 12, 0.5, -13), ActiveLogo, 6, false)
+
+    Create("TextLabel", {
+        Parent = TopBar,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(0, 46, 0, 0),
+        Size = UDim2.new(0, 280, 1, 0),
+        Font = Enum.Font.GothamBold,
+        RichText = true,
+        Text = string.format(
+            '<font color="rgb(240,240,240)">%s</font> <font color="rgb(130,130,130)">%s</font>  <font color="rgb(115,115,115)" size="12">[ RightControl ]</font>',
+            firstWord, restWords
+        ),
+        TextSize = 15,
+        TextXAlignment = Enum.TextXAlignment.Left,
+    })
+
+    Create("TextLabel", {
+        Parent = TopBar,
+        BackgroundTransparency = 1,
+        Position = UDim2.new(1, -115, 0, 2),
+        Size = UDim2.new(0, 105, 1, -4),
+        Font = Enum.Font.GothamMedium,
+        Text = creditText,
+        TextColor3 = Theme.Accent,
+        TextSize = 11,
+        TextXAlignment = Enum.TextXAlignment.Left,
+        TextYAlignment = Enum.TextYAlignment.Center,
+    })
+
+    local dragging, dragInput, dragStart, startPos
+    TopBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = MainFrame.Position
+            input.Changed:Connect(function()
+                if input.UserInputState == Enum.UserInputState.End then dragging = false end
+            end)
+        end
+    end)
+    TopBar.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            MainFrame.Position = UDim2.new(
+                startPos.X.Scale, startPos.X.Offset + delta.X,
+                startPos.Y.Scale, startPos.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if not gameProcessed and input.KeyCode == Enum.KeyCode.RightControl then
+            MainFrame.Visible = not MainFrame.Visible
+        end
+    end)
+
+    local TabBar = Create("Frame", {
+        Name = "TabBar",
+        Parent = MainFrame,
+        BackgroundColor3 = Theme.TabBarBg,
+        Position = UDim2.new(0, 12, 0, 40),
+        Size = UDim2.new(1, -24, 0, 30),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+        Create("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }),
+        Create("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Padding = UDim.new(0, 18),
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+        }),
+    })
+
+    local ContentHolder = Create("Frame", {
+        Name = "ContentHolder",
+        Parent = MainFrame,
+        BackgroundColor3 = Theme.ContentBg,
+        Position = UDim2.new(0, 12, 0, 78),
+        Size = UDim2.new(1, -24, 1, -90),
+    }, {
+        Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+    })
+
+    local WindowObj = { Tabs = {}, FirstTab = true }
+
+    function WindowObj:Menu(menuName)
+        menuName = tostring(menuName or "Menu")
+
+        local TabBtn = Create("TextButton", {
+            Parent = TabBar,
+            BackgroundTransparency = 1,
+            AutomaticSize = Enum.AutomaticSize.X,
+            Size = UDim2.new(0, 0, 1, 0),
+            Font = Enum.Font.GothamBold,
+            Text = menuName,
+            TextColor3 = WindowObj.FirstTab and Theme.TextWhite or Theme.TextGray,
+            TextSize = 13,
+        })
+
+        local MenuContainer = Create("Frame", {
+            Name = menuName .. "_Container",
+            Parent = ContentHolder,
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 1, 0),
+            Visible = WindowObj.FirstTab,
+        }, {
+            Create("UIPadding", {
+                PaddingTop = UDim.new(0, 10), PaddingBottom = UDim.new(0, 10),
+                PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+            }),
+            Create("UIListLayout", {
+                FillDirection = Enum.FillDirection.Horizontal,
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Padding = UDim.new(0, 10),
+            }),
+        })
+
+        table.insert(WindowObj.Tabs, { Button = TabBtn, Container = MenuContainer })
+        WindowObj.FirstTab = false
+
+        TabBtn.MouseButton1Click:Connect(function()
+            for _, tab in ipairs(WindowObj.Tabs) do
+                tab.Container.Visible = false
+                tab.Button.TextColor3 = Theme.TextGray
+            end
+            MenuContainer.Visible = true
+            TabBtn.TextColor3 = Theme.TextWhite
+        end)
+
+        local MenuObj = {}
+
+        function MenuObj:Page()
+            local PageCard = Create("Frame", {
+                Name = "PageCard",
+                Parent = MenuContainer,
+                BackgroundColor3 = Theme.PageBg,
+                Size = UDim2.new(0.49, 0, 1, 0),
+            }, {
+                Create("UICorner", { CornerRadius = UDim.new(0, 8) }),
+            })
+
+            local Scroll = Create("ScrollingFrame", {
+                Parent = PageCard,
+                BackgroundTransparency = 1,
+                Size = UDim2.new(1, -4, 1, -8),
+                Position = UDim2.new(0, 0, 0, 4),
+                CanvasSize = UDim2.new(0, 0, 0, 0),
+                AutomaticCanvasSize = Enum.AutomaticSize.Y,
+                ScrollBarThickness = 3,
+                ScrollBarImageColor3 = Color3.fromRGB(185, 185, 185),
+                BorderSizePixel = 0,
+            }, {
+                Create("UIPadding", {
+                    PaddingTop = UDim.new(0, 8), PaddingBottom = UDim.new(0, 8),
+                    PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10),
+                }),
+                Create("UIListLayout", {
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Padding = UDim.new(0, 8),
+                }),
+            })
+
+            local PageObj = {}
+
+            function PageObj:Label(text)
+                return Create("TextLabel", {
+                    Parent = Scroll,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 0, 24),
+                    Font = Enum.Font.GothamBold,
+                    Text = tostring(text or "Label"),
+                    TextColor3 = Theme.TextWhite,
+                    TextSize = 14,
+                })
+            end
+
+            function PageObj:Button(text, arg2, callback)
+                if type(arg2) == "function" then callback = arg2 end
+                callback = callback or function() end
+
+                local Btn = Create("TextButton", {
+                    Parent = Scroll,
+                    BackgroundColor3 = Theme.ElementBg,
+                    Size = UDim2.new(1, 0, 0, 35),
+                    AutoButtonColor = false,
+                    Text = "",
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                    Create("UIStroke", { Color = Theme.Accent, Thickness = 1.2 }),
+                })
+
+                CreateLogoIcon(Btn, UDim2.new(0, 22, 0, 22), UDim2.new(0, 10, 0.5, -11), ActiveLogo, 5, false)
+
+                Create("TextLabel", {
+                    Parent = Btn,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 36, 0, 0),
+                    Size = UDim2.new(1, -44, 1, 0),
+                    Font = Enum.Font.GothamMedium,
+                    Text = tostring(text or "Button"),
+                    TextColor3 = Theme.Accent,
+                    TextSize = 13,
+                })
+
+                Btn.MouseButton1Click:Connect(function()
+                    TweenService:Create(Btn, TweenInfo.new(0.1), { BackgroundColor3 = Color3.fromRGB(48, 48, 48) }):Play()
+                    task.delay(0.1, function()
+                        TweenService:Create(Btn, TweenInfo.new(0.15), { BackgroundColor3 = Theme.ElementBg }):Play()
+                    end)
+                    task.spawn(callback)
+                end)
+
+                return Btn
+            end
+
+            function PageObj:Toggle(text, arg2, defaultState, arg4, callback)
+                if type(arg2) == "function" then
+                    callback = arg2; defaultState = false
+                elseif type(defaultState) == "function" then
+                    callback = defaultState; defaultState = false
+                elseif type(arg4) == "function" then
+                    callback = arg4
+                end
+                local state = (defaultState == true)
+                callback = callback or function() end
+
+                local ToggleBtn = Create("TextButton", {
+                    Parent = Scroll,
+                    BackgroundColor3 = Theme.ElementBg,
+                    Size = UDim2.new(1, 0, 0, 35),
+                    AutoButtonColor = false,
+                    Text = "",
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                })
+
+                local Stroke = Create("UIStroke", {
+                    Parent = ToggleBtn,
+                    Color = state and Theme.Accent or Theme.RedAccent,
+                    Thickness = 1.2,
+                })
+
+                CreateUserIcon(ToggleBtn)
+
+                Create("TextLabel", {
+                    Parent = ToggleBtn,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 38, 0, 0),
+                    Size = UDim2.new(1, -88, 1, 0),
+                    Font = Enum.Font.GothamMedium,
+                    Text = tostring(text or "Toggle"),
+                    TextColor3 = Theme.TextWhite,
+                    TextSize = 13,
+                })
+
+                local SwitchPill = Create("Frame", {
+                    Parent = ToggleBtn,
+                    BackgroundColor3 = Theme.SwitchBg,
+                    Size = UDim2.new(0, 38, 0, 18),
+                    Position = UDim2.new(1, -46, 0.5, -9),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local Knob = Create("Frame", {
+                    Parent = SwitchPill,
+                    BackgroundColor3 = state and Theme.Accent or Theme.RedAccent,
+                    Size = UDim2.new(0, 14, 0, 14),
+                    Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local function UpdateToggle(newState)
+                    state = newState
+                    local info = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+                    TweenService:Create(Stroke, info, { Color = state and Theme.Accent or Theme.RedAccent }):Play()
+                    TweenService:Create(Knob, info, {
+                        BackgroundColor3 = state and Theme.Accent or Theme.RedAccent,
+                        Position = state and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7),
+                    }):Play()
+                    task.spawn(callback, state)
+                end
+
+                ToggleBtn.MouseButton1Click:Connect(function() UpdateToggle(not state) end)
+                return { Set = UpdateToggle }
+            end
+
+            function PageObj:Slider(text, min, max, default, callback)
+                min = tonumber(min) or 1
+                max = tonumber(max) or 100
+                local currentVal = math.clamp(tonumber(default) or min, min, max)
+                callback = callback or function() end
+
+                local SliderBox = Create("Frame", {
+                    Parent = Scroll,
+                    BackgroundColor3 = Theme.ElementBg,
+                    Size = UDim2.new(1, 0, 0, 60),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 6) }),
+                    Create("UIStroke", { Color = Theme.Accent, Thickness = 1.2 }),
+                })
+
+                Create("TextLabel", {
+                    Parent = SliderBox,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 12, 0, 8),
+                    Size = UDim2.new(1, -76, 0, 20),
+                    Font = Enum.Font.GothamMedium,
+                    Text = tostring(text or "Slider"),
+                    TextColor3 = Theme.TextWhite,
+                    TextSize = 13,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                })
+
+                local ValueFrame = Create("Frame", {
+                    Parent = SliderBox,
+                    BackgroundColor3 = Theme.ValueBoxBg,
+                    Position = UDim2.new(1, -56, 0, 8),
+                    Size = UDim2.new(0, 46, 0, 20),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(0, 4) }),
+                    Create("UIStroke", { Color = Theme.Accent, Thickness = 1 }),
+                })
+
+                local ValueLabel = Create("TextLabel", {
+                    Parent = ValueFrame,
+                    BackgroundTransparency = 1,
+                    Size = UDim2.new(1, 0, 1, 0),
+                    Font = Enum.Font.GothamMedium,
+                    Text = tostring(currentVal),
+                    TextColor3 = Theme.TextWhite,
+                    TextSize = 11,
+                })
+
+                local MinusBtn = Create("TextButton", {
+                    Parent = SliderBox,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 8, 0, 34),
+                    Size = UDim2.new(0, 20, 0, 20),
+                    Font = Enum.Font.GothamBold,
+                    Text = "-",
+                    TextColor3 = Theme.Accent,
+                    TextSize = 18,
+                })
+
+                local PlusBtn = Create("TextButton", {
+                    Parent = SliderBox,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(1, -28, 0, 34),
+                    Size = UDim2.new(0, 20, 0, 20),
+                    Font = Enum.Font.GothamBold,
+                    Text = "+",
+                    TextColor3 = Theme.Accent,
+                    TextSize = 16,
+                })
+
+                local TrackHitbox = Create("TextButton", {
+                    Parent = SliderBox,
+                    BackgroundTransparency = 1,
+                    Position = UDim2.new(0, 32, 0, 34),
+                    Size = UDim2.new(1, -64, 0, 20),
+                    Text = "",
+                })
+
+                local TrackBg = Create("Frame", {
+                    Parent = TrackHitbox,
+                    BackgroundColor3 = Theme.SwitchBg,
+                    Position = UDim2.new(0, 0, 0.5, -2),
+                    Size = UDim2.new(1, 0, 0, 4),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local initialAlpha = (currentVal - min) / math.max(max - min, 1)
+
+                local FillBar = Create("Frame", {
+                    Parent = TrackBg,
+                    BackgroundColor3 = Theme.Accent,
+                    Size = UDim2.new(initialAlpha, 0, 1, 0),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local Thumb = Create("Frame", {
+                    Parent = TrackBg,
+                    BackgroundColor3 = Theme.Accent,
+                    AnchorPoint = Vector2.new(0.5, 0.5),
+                    Position = UDim2.new(initialAlpha, 0, 0.5, 0),
+                    Size = UDim2.new(0, 13, 0, 13),
+                }, {
+                    Create("UICorner", { CornerRadius = UDim.new(1, 0) }),
+                })
+
+                local function SetValue(val)
+                    val = math.clamp(math.floor(val + 0.5), min, max)
+                    currentVal = val
+                    local alpha = (val - min) / math.max(max - min, 1)
+                    ValueLabel.Text = tostring(val)
+                    FillBar.Size = UDim2.new(alpha, 0, 1, 0)
+                    Thumb.Position = UDim2.new(alpha, 0, 0.5, 0)
+                    task.spawn(callback, val)
+                end
+
+                local sliding = false
+                local function UpdateFromInput(input)
+                    local relX = math.clamp((input.Position.X - TrackBg.AbsolutePosition.X) / TrackBg.AbsoluteSize.X, 0, 1)
+                    SetValue(min + (max - min) * relX)
+                end
+
+                TrackHitbox.InputBegan:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        sliding = true; UpdateFromInput(input)
+                    end
+                end)
+
+                UserInputService.InputChanged:Connect(function(input)
+                    if sliding and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+                        UpdateFromInput(input)
+                    end
+                end)
+
+                UserInputService.InputEnded:Connect(function(input)
+                    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+                        sliding = false
+                    end
+                end)
+
+                MinusBtn.MouseButton1Click:Connect(function() SetValue(currentVal - 1) end)
+                PlusBtn.MouseButton1Click:Connect(function() SetValue(currentVal + 1) end)
+
+                return { Set = SetValue }
+            end
+
+            return PageObj
+        end
+
+        return MenuObj
+    end
+
+    return WindowObj
+end
+
+-- ==========================================
+-- FISCH AUTOMATION ENGINE
+-- ==========================================
+local RarityRank = {
+    Trash = 1, Common = 2, Uncommon = 3, Unusual = 4,
+    Rare = 5, Legendary = 6, Mythical = 7, Exotic = 8, Secret = 9,
+}
+
+local State = {
+    AutoFish         = false,
+    AutoCast         = false,
+    AutoShake        = false,
+    AutoReel         = false,
+    AutoEquipRod     = true,
+    AutoBestRod      = true,
+    CastPower        = 100,
+
+    AutoSell         = false,
+    SellInterval     = 30,
+    SellAllBypass    = false,
+    KeepMythicalPlus = true,
+    MinKeepRarity    = "Mythical",
+    ProtectMutated   = true,
+
+    AutoQuest        = false,
+    AutoEvent        = false,
+    AutoCraftRod     = false,
+    QuestInterval    = 5,
+    EventInterval    = 6,
+    CraftInterval    = 8,
+
+    WalkSpeed        = 16,
+    JumpPower        = 50,
+    InfJump          = false,
+    Noclip           = false,
+    WalkOnWater      = false,
+    Fullbright       = false,
+
+    CastDebounce     = false,
+    SellDebounce     = false,
+}
+
+local IslandData = {
+    ["Moosewood Pier"]      = { pos = Vector3.new(357.46, 133.68, 238.47), look = Vector3.new(-0.959, 0, -0.281) },
+    ["Roslit Bay"]          = { pos = Vector3.new(-1480, 133, 715) },
+    ["Sunstone Island"]     = { pos = Vector3.new(-935, 132, -1125) },
+    ["Ancient Isle"]        = { pos = Vector3.new(5880, 155, 340) },
+    ["The Depths"]          = { pos = Vector3.new(954, -710, 1218) },
+    ["Desolate Deep"]       = { pos = Vector3.new(-1655, -235, -2845) },
+    ["Fish Merchant"]       = { pos = Vector3.new(465, 151, 235) },
+    ["Enchant Room"]        = { pos = Vector3.new(1316, -401, -44) },
+}
+
+local waterPlatform = nil
+local runToken = HttpService:GenerateGUID(false)
+
+local function teleportTo(entry)
+    pcall(function()
+        local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        if not hrp or not entry then return end
+        if entry.look then
+            hrp.CFrame = CFrame.new(entry.pos + Vector3.new(0, 1.5, 0), entry.pos + entry.look)
+        else
+            hrp.CFrame = CFrame.new(entry.pos + Vector3.new(0, 1.5, 0))
+        end
+    end)
+end
+
+local function isRodTool(tool)
+    if not tool or not tool:IsA("Tool") then return false end
+    if tool:FindFirstChild("values") and tool.values:FindFirstChild("casted") then return true end
+    return string.find(string.lower(tool.Name), "rod") ~= nil
+end
+
+local function scoreRod(tool)
+    if not isRodTool(tool) then return -1 end
+    local score = 1
+    local name = string.lower(tool.Name)
+    local hints = {
+        ["seraphic"] = 900, ["no-life"] = 850, ["tempest"] = 800,
+        ["kraken"] = 720, ["ethereal"] = 710, ["aurora"] = 700,
+        ["trident"] = 650, ["kings"] = 600, ["rod of the depths"] = 580,
+        ["mythical"] = 550, ["sunken"] = 520,
+    }
+    for k, v in pairs(hints) do
+        if string.find(name, k, 1, true) then score = math.max(score, v) end
+    end
+    local attrLuck = tonumber(tool:GetAttribute("Luck") or tool:GetAttribute("Control"))
+    if attrLuck then score += attrLuck end
+    return score
+end
+
+local function getBestRod()
+    local best, bestScore = nil, -1
+    for _, container in ipairs({ LP.Character, LP.Backpack }) do
+        if container then
+            for _, item in ipairs(container:GetChildren()) do
+                if isRodTool(item) then
+                    local sc = scoreRod(item)
+                    if sc > bestScore then bestScore = sc; best = item end
+                end
+            end
+        end
+    end
+    return best
+end
+
+local function equipBestRod()
+    local best = getBestRod()
+    if not best or not LP.Character then return nil end
+    local hum = LP.Character:FindFirstChildOfClass("Humanoid")
+    if hum and best.Parent == LP.Backpack then
+        pcall(function() hum:EquipTool(best) end)
+    end
+    return best
+end
+
+local function getRod()
+    if State.AutoBestRod then
+        local best = getBestRod()
+        if best then return best end
+    end
+    if LP.Character then
+        for _, v in ipairs(LP.Character:GetChildren()) do
+            if isRodTool(v) then return v end
+        end
+    end
+    for _, v in ipairs(LP.Backpack:GetChildren()) do
+        if isRodTool(v) then return v end
+    end
+    return nil
+end
+
+local function getFishRarity(tool)
+    if fishLib and fishLib[tool.Name] and fishLib[tool.Name].Rarity then
+        return fishLib[tool.Name].Rarity
+    end
+    local attr = tool:GetAttribute("Rarity")
+    if attr then return tostring(attr) end
+    local val = tool:FindFirstChild("Rarity")
+    if val and val:IsA("StringValue") then return val.Value end
+    return nil
+end
+
+local function isProtectedFish(tool)
+    if not State.ProtectMutated then return false end
+    if tool:GetAttribute("Mutation") or tool:GetAttribute("Mutated") then return true end
+    if tool:FindFirstChild("Mutation") or tool:FindFirstChild("Quest") then return true end
+    return false
+end
+
+local function shouldSellFish(tool)
+    if State.SellAllBypass then return true end
+    if isProtectedFish(tool) then return false end
+    local rarity = getFishRarity(tool)
+    if not rarity then return false end
+    if State.KeepMythicalPlus then
+        local rRank = RarityRank[tostring(rarity)]
+        local minRank = RarityRank[State.MinKeepRarity] or 7
+        if not rRank then return false end
+        return rRank < minRank
+    end
+    return rarity == "Trash" or rarity == "Common" or rarity == "Uncommon" or rarity == "Unusual"
+end
+
+local function executeSell()
+    if State.SellDebounce then return end
+    State.SellDebounce = true
+
+    pcall(function()
+        if State.SellAllBypass then
+            pcall(function() SellEverythingFunc:InvokeServer() end)
+            return
+        end
+
+        local char = LP.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if not hum then return end
+
+        local items = {}
+        local function collect(container)
+            if not container then return end
+            for _, t in ipairs(container:GetChildren()) do
+                if t:IsA("Tool") and not isRodTool(t) and shouldSellFish(t) then
+                    table.insert(items, t)
+                end
+            end
+        end
+        collect(LP.Backpack)
+        collect(char)
+
+        for _, fish in ipairs(items) do
+            if fish.Parent then
+                pcall(function()
+                    hum:EquipTool(fish)
+                    task.wait(0.12)
+                    if SellSingleFunc then SellSingleFunc:InvokeServer() end
+                    task.wait(0.08)
+                end)
+            end
+        end
+
+        if State.AutoBestRod then equipBestRod() end
+    end)
+
+    State.SellDebounce = false
+end
+
+local function findNearestPrompt(keywords)
+    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    if not hrp then return nil end
+    local closest, bestDist = nil, 150
+    for _, obj in ipairs(Workspace:GetDescendants()) do
+        if obj:IsA("ProximityPrompt") and obj.Enabled then
+            local txt = string.lower((obj.ActionText or "") .. " " .. (obj.ObjectText or "") .. " " .. obj:GetFullName())
+            for _, kw in ipairs(keywords) do
+                if string.find(txt, kw, 1, true) then
+                    local part = obj.Parent and (obj.Parent:IsA("BasePart") and obj.Parent or obj.Parent:FindFirstChildWhichIsA("BasePart", true))
+                    if part then
+                        local d = (part.Position - hrp.Position).Magnitude
+                        if d < bestDist then bestDist = d; closest = obj end
+                    end
+                end
+            end
+        end
+    end
+    return closest
+end
+
+local function stepAutoQuest()
+    local prompt = findNearestPrompt({ "quest", "npc", "mission", "contract", "board" })
+    if prompt and fireproximityprompt then pcall(function() fireproximityprompt(prompt) end) end
+end
+
+local function stepAutoEvent()
+    local hrp = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+    local eventKeywords = { "fischfest", "hunt", "event", "rift", "portal", "shrine", "meteor", "kraken" }
+    if hrp then
+        for _, folderName in ipairs({ "Events", "ActiveEvents", "WorldEvents", "Spawns" }) do
+            local folder = Workspace:FindFirstChild(folderName)
+            if folder then
+                for _, child in ipairs(folder:GetDescendants()) do
+                    local lower = string.lower(child.Name)
+                    for _, kw in ipairs(eventKeywords) do
+                        if string.find(lower, kw, 1, true) then
+                            local part = child:IsA("BasePart") and child or child:FindFirstChildWhichIsA("BasePart", true)
+                            if part then
+                                teleportTo({ pos = part.Position + Vector3.new(0, 4, 0) })
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    local prompt = findNearestPrompt(eventKeywords)
+    if prompt and fireproximityprompt then pcall(function() fireproximityprompt(prompt) end) end
+end
+
+local function stepAutoCraftRod()
+    pcall(function()
+        for _, obj in ipairs(EventsFolder:GetDescendants()) do
+            if obj:IsA("RemoteFunction") or obj:IsA("RemoteEvent") then
+                local n = string.lower(obj.Name)
+                if string.find(n, "craft", 1, true) and string.find(n, "rod", 1, true) then
+                    if obj:IsA("RemoteFunction") then pcall(function() obj:InvokeServer() end)
+                    else pcall(function() obj:FireServer() end) end
+                end
+            end
+        end
+    end)
+    local prompt = findNearestPrompt({ "craft", "anvil", "forge", "blacksmith", "rod" })
+    if prompt and fireproximityprompt then pcall(function() fireproximityprompt(prompt) end) end
+end
+
+pcall(function()
+    local rc = require(RS.client.legacyControllers:FindFirstChild("ReelController"))
+    if rc and not rc._HookedStarHub then
+        rc._HookedStarHub = true
+        local oldIsInBar = rc.IsInBar
+        rc.IsInBar = function(self, ...)
+            if State.AutoReel then return true end
+            return oldIsInBar(self, ...)
+        end
+        local oldUpdate = rc.Update
+        rc.Update = function(self, dt)
+            if State.AutoReel then self.barPosition = self.fishPosition end
+            local res = oldUpdate(self, dt)
+            if State.AutoReel then self.barPosition = self.fishPosition end
+            return res
+        end
+    end
+end)
+
+local function handleShake()
+    local shakeUI = PlayerGui:FindFirstChild("shakeui")
+    local safezone = shakeUI and shakeUI:FindFirstChild("safezone")
+    if not safezone then return end
+    for _, btn in ipairs(safezone:GetChildren()) do
+        if (btn:IsA("ImageButton") or btn:IsA("TextButton")) and btn.Visible then
+            pcall(function()
+                if firesignal then
+                    firesignal(btn.Activated)
+                    firesignal(btn.MouseButton1Click)
+                end
+            end)
+        end
+    end
+end
+
+local function handleReel()
+    local reelUI = PlayerGui:FindFirstChild("reel")
+    if not reelUI then return end
+    pcall(function()
+        local rc = require(RS.client.legacyControllers:FindFirstChild("ReelController"))
+        if rc and rc.ActiveReel and rc.ActiveReel.fishPosition then
+            rc.ActiveReel.barPosition = rc.ActiveReel.fishPosition
+        end
+    end)
+    local bar = reelUI:FindFirstChild("bar")
+    local fish = bar and bar:FindFirstChild("fish")
+    local playerbar = bar and bar:FindFirstChild("playerbar")
+    if fish and playerbar then
+        playerbar.Position = UDim2.fromScale(fish.Position.X.Scale, playerbar.Position.Y.Scale)
+    end
+end
+
+local function handleCast()
+    if State.CastDebounce then return end
+    if PlayerGui:FindFirstChild("shakeui") or PlayerGui:FindFirstChild("reel") then return end
+
+    local rod = getRod()
+    if not rod then return end
+
+    if rod.Parent == LP.Backpack and (State.AutoEquipRod or State.AutoBestRod) and LP.Character then
+        local hum = LP.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:EquipTool(rod) end
+        task.wait(0.4)
+    end
+
+    if rod.Parent ~= LP.Character then return end
+    if rod:FindFirstChild("bobber") then return end
+    if rod:FindFirstChild("values") and rod.values:FindFirstChild("casted") and rod.values.casted.Value == true then return end
+
+    State.CastDebounce = true
+    task.spawn(function()
+        local done = false
+        pcall(function()
+            local gui = PlayerGui:FindFirstChild("FishButtonMobile")
+            local btn = gui and gui:FindFirstChild("Frame") and gui.Frame:FindFirstChild("button")
+            if btn and getconnections then
+                local began = getconnections(btn.InputBegan)
+                local ended = getconnections(btn.InputEnded)
+                local mock = { UserInputType = Enum.UserInputType.MouseButton1, KeyCode = Enum.KeyCode.Unknown }
+                if began[1] and began[1].Function then
+                    task.spawn(began[1].Function, mock)
+                    task.wait(math.clamp((State.CastPower / 100) * 0.55, 0.25, 0.6))
+                    if ended[1] and ended[1].Function then task.spawn(ended[1].Function, mock) end
+                    done = true
+                end
+            end
+        end)
+        if not done then
+            pcall(function()
+                if mouse1press and mouse1release then
+                    mouse1press(); task.wait(0.4); mouse1release()
+                elseif VIM then
+                    VIM:SendMouseButtonEvent(150, 500, 0, true, game, 0)
+                    task.wait(0.4)
+                    VIM:SendMouseButtonEvent(150, 500, 0, false, game, 0)
+                end
+            end)
+        end
+        task.wait(2.2)
+        State.CastDebounce = false
+    end)
+end
+
+local function applyBoostFPS()
+    pcall(function()
+        Lighting.GlobalShadows = false
+        Lighting.FogEnd = 9e9
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if v:IsA("ParticleEmitter") or v:IsA("Trail") or v:IsA("Beam") then v.Enabled = false end
+        end
+    end)
+end
+
+local function startLoops(token)
+    local function alive() return runToken == token end
+
+    RunService.Stepped:Connect(function()
+        if not alive() then return end
+        local char = LP.Character
+        if not char then return end
+        local hum = char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if State.WalkSpeed ~= 16 then hum.WalkSpeed = State.WalkSpeed end
+            if State.JumpPower ~= 50 then hum.JumpPower = State.JumpPower end
+        end
+        if State.Noclip then
+            for _, part in ipairs(char:GetDescendants()) do
+                if part:IsA("BasePart") and part.CanCollide then part.CanCollide = false end
+            end
+        end
+        if State.WalkOnWater then
+            local hrp = char:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                if not waterPlatform then
+                    waterPlatform = Instance.new("Part")
+                    waterPlatform.Name = "StarHub_WaterWalk"
+                    waterPlatform.Size = Vector3.new(24, 1.2, 24)
+                    waterPlatform.Anchored = true
+                    waterPlatform.CanCollide = true
+                    waterPlatform.Transparency = 1
+                    waterPlatform.Parent = Workspace
+                end
+                local p = hrp.Position
+                waterPlatform.CFrame = (p.Y > 120) and CFrame.new(p.X, 127.2 - 0.6, p.Z) or CFrame.new(p.X, -9999, p.Z)
+            end
+        elseif waterPlatform then
+            pcall(function() waterPlatform:Destroy() end)
+            waterPlatform = nil
+        end
+    end)
+
+    UserInputService.JumpRequest:Connect(function()
+        if not alive() or not State.InfJump or not LP.Character then return end
+        local hum = LP.Character:FindFirstChildOfClass("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Jumping) end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        if not alive() or not State.Fullbright then return end
+        Lighting.Brightness = 2
+        Lighting.ClockTime = 14
+        Lighting.FogEnd = 100000
+        Lighting.GlobalShadows = false
+        Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 128)
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoFish or State.AutoShake then handleShake() end
+            if State.AutoFish or State.AutoReel then handleReel() end
+            if State.AutoFish or State.AutoCast then handleCast() end
+            task.wait(0.06)
+        end
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoSell then executeSell() end
+            task.wait(State.SellInterval)
+        end
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoBestRod and not PlayerGui:FindFirstChild("reel") then equipBestRod() end
+            task.wait(5)
+        end
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoQuest then stepAutoQuest() end
+            task.wait(State.QuestInterval)
+        end
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoEvent then stepAutoEvent() end
+            task.wait(State.EventInterval)
+        end
+    end)
+
+    task.spawn(function()
+        while alive() do
+            if State.AutoCraftRod then stepAutoCraftRod() end
+            task.wait(State.CraftInterval)
+        end
+    end)
+end
+
+-- ==========================================
+-- BUILD STAR HUB UI FOR FISCH
+-- ==========================================
+local Main = StarUi:create("STAR HUB", "Fisch Auto\nStarHub", "starhubbb_logo.jpeg")
+
+local FarmMenu = Main:Menu("Farm")
+local FarmLeft = FarmMenu:Page()
+local FarmRight = FarmMenu:Page()
+
+FarmLeft:Label("Auto Fish & Rod")
+FarmLeft:Toggle("Auto Fish", false, false, false, function(v)
+    State.AutoFish = v
+    State.AutoCast, State.AutoShake, State.AutoReel = v, v, v
+end)
+FarmLeft:Toggle("Auto Best Rod", false, true, false, function(v)
+    State.AutoBestRod = v
+    if v then equipBestRod() end
+end)
+FarmLeft:Slider("Cast Power", 20, 100, 100, function(v)
+    State.CastPower = v
+end)
+FarmLeft:Button("Equip Best Rod Now", false, function()
+    equipBestRod()
+end)
+
+FarmRight:Label("Auto Sell (Mythical+)")
+FarmRight:Toggle("Auto Sell", false, false, false, function(v)
+    State.AutoSell = v
+end)
+FarmRight:Toggle("Keep Mythical+", false, true, false, function(v)
+    State.KeepMythicalPlus = v
+end)
+FarmRight:Toggle("Protect Mutated", false, true, false, function(v)
+    State.ProtectMutated = v
+end)
+FarmRight:Toggle("Sell All Bypass", false, false, false, function(v)
+    State.SellAllBypass = v
+end)
+FarmRight:Slider("Sell Interval (s)", 10, 300, 30, function(v)
+    State.SellInterval = v
+end)
+FarmRight:Button("Sell Lower Now", false, function()
+    executeSell()
+end)
+
+local AutoMenu = Main:Menu("Auto Sys")
+local AutoLeft = AutoMenu:Page()
+local AutoRight = AutoMenu:Page()
+
+AutoLeft:Label("Quest / Event / Craft")
+AutoLeft:Toggle("Auto Quest", false, false, false, function(v) State.AutoQuest = v end)
+AutoLeft:Toggle("Auto Event", false, false, false, function(v) State.AutoEvent = v end)
+AutoLeft:Toggle("Auto Craft Rod", false, false, false, function(v) State.AutoCraftRod = v end)
+
+AutoRight:Label("Player & Visuals")
+AutoRight:Toggle("Walk on Water", false, false, false, function(v) State.WalkOnWater = v end)
+AutoRight:Toggle("Noclip", false, false, false, function(v) State.Noclip = v end)
+AutoRight:Toggle("Infinite Jump", false, false, false, function(v) State.InfJump = v end)
+AutoRight:Toggle("Fullbright", false, false, false, function(v) State.Fullbright = v end)
+AutoRight:Slider("WalkSpeed", 16, 120, 16, function(v) State.WalkSpeed = v end)
+AutoRight:Button("Boost FPS", false, function() applyBoostFPS() end)
+
+local TpMenu = Main:Menu("Teleport")
+local TpLeft = TpMenu:Page()
+local TpRight = TpMenu:Page()
+
+TpLeft:Label("Main Islands")
+TpLeft:Button("Moosewood Pier", false, function() teleportTo(IslandData["Moosewood Pier"]) end)
+TpLeft:Button("Roslit Bay", false, function() teleportTo(IslandData["Roslit Bay"]) end)
+TpLeft:Button("Sunstone Island", false, function() teleportTo(IslandData["Sunstone Island"]) end)
+TpLeft:Button("Ancient Isle", false, function() teleportTo(IslandData["Ancient Isle"]) end)
+
+TpRight:Label("Deep & NPC")
+TpRight:Button("The Depths", false, function() teleportTo(IslandData["The Depths"]) end)
+TpRight:Button("Desolate Deep", false, function() teleportTo(IslandData["Desolate Deep"]) end)
+TpRight:Button("Fish Merchant", false, function() teleportTo(IslandData["Fish Merchant"]) end)
+TpRight:Button("Enchant Room", false, function() teleportTo(IslandData["Enchant Room"]) end)
+
+startLoops(runToken)
